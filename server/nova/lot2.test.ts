@@ -93,6 +93,43 @@ const q = (text: string) => `${text} (${++counter})`;
 
 beforeEach(() => resetAllRateLimits());
 
+describe('simple greetings', () => {
+  it.each([
+    ['BONJOUR !', 'fr'],
+    ['Coucou Nova', 'fr'],
+    ['Salut', 'fr'],
+    ['Hello Nova!', 'en'],
+    ['Good morning', 'en'],
+  ] as const)('answers %s in %s without calling the provider or adding a truth seal', async (question, locale) => {
+    const seen: ChatMessage[][] = [];
+    _resetProviderForTest(createProvider({}, seen), config());
+    const message = await resultOf(await handleNovaRequest(request(question, locale)));
+    expect(message.kind).toBe('answer');
+    expect(message.text).toMatch(locale === 'fr' ? /Bonjour/ : /Hello/);
+    expect(message.status).toBeUndefined();
+    expect(message.claims).toEqual([]);
+    expect(seen).toHaveLength(0);
+  });
+
+  it.each([
+    'Bonjour, pourquoi Saturne a-t-elle des anneaux ?',
+    'Bonjour, je me sens triste et seul',
+  ])('does not bypass classification for a greeting followed by a question or concern: %s', async (question) => {
+    const seen: ChatMessage[][] = [];
+    _resetProviderForTest(createProvider({}, seen), config());
+    await resultOf(await handleNovaRequest(request(question)));
+    expect(seen.length).toBeGreaterThan(0);
+  });
+
+  it('does not bypass the privacy check', async () => {
+    const seen: ChatMessage[][] = [];
+    _resetProviderForTest(createProvider({}, seen), config());
+    const message = await resultOf(await handleNovaRequest(request('Bonjour, mon adresse est 12 rue Victor Hugo')));
+    expect(message.kind).toBe('privacy');
+    expect(seen).toHaveLength(0);
+  });
+});
+
 describe('lot 2 — rate limit returns the real delay', () => {
   it('429 carries Retry-After and retryAfterSeconds (sliding window, not a fixed 60 s)', async () => {
     _resetProviderForTest(createProvider({}, []), config(1));

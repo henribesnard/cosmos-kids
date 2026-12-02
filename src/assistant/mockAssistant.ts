@@ -11,12 +11,13 @@
  *   retryAfterSeconds (42 s, short enough to watch the countdown);
  * - « hors ligne » / "offline" → simulated network failure → phase 'offline'
  *   (the real navigator.onLine is followed too, like the real hook);
- * - « je m'appelle Léo, … » / "my name is Sam, …" → normal answer + privacyNote;
+ * - « je m'appelle Léo, … » / "my name is Sam, …" → simulation fallback + privacyNote;
  * - black hole, alien life and « combien de lunes a Jupiter » → guessFirst with
  *   guessChoices (hypotheses, never verified);
  * - reading level read from / written to the shared store.
  */
 import { useCallback, useRef, useState } from 'react';
+import { greetingResponse } from './greetings';
 import {
   offlineText,
   rateLimitedText,
@@ -89,16 +90,32 @@ type MockScenario = {
 const MOCK_FIRST_NAME_RE = /\b(?:je m['’]appelle|mon prénom est|my name is|i['’]m called)\s+[A-Za-zÀ-ÿ-]+\s*(?:[,!.?]|\s+(?:et|and|pourquoi|why|est-ce|c['’]est|what|how|comment))/i;
 
 const MOCK_SCENARIOS: readonly MockScenario[] = [
-  /* 0. First name alone → masked server-side, normal answer + short reminder */
+  {
+    detect: (text) =>
+      /\b(?:je me sens (?:mal|triste|seul(?:e)?)|j['’]ai peur|je suis (?:triste|seul(?:e)?)|au secours|help me|i(?:['’]m| am) scared|i feel (?:bad|sad|lonely)|hurt)\b/i.test(text),
+    build: (locale) => ({
+      text: locale === 'fr'
+        ? 'Je suis une IA qui connaît l\'espace, mais ce que tu ressens est important. Parle à un adulte de confiance — un parent, un·e enseignant·e ou un autre adulte que tu connais bien. Tu n\'es pas seul·e.'
+        : 'I\'m an AI that knows about space, but what you\'re feeling matters. Talk to a trusted adult — a parent, a teacher, or another grown-up you know well. You\'re not alone.',
+      kind: 'safety' as const,
+    }),
+    phases: ['checking'],
+  },
+  {
+    detect: (text) => greetingResponse(text, 'fr') !== null,
+    build: (locale) => greetingResponse('bonjour', locale === 'en' ? 'en' : 'fr')!,
+    phases: ['checking'],
+  },
+  /* 0. First name alone → short reminder without inventing an answer */
   {
     detect: (text) => MOCK_FIRST_NAME_RE.test(text),
-    build: (locale, readingLevel) => ({
-      ...buildDefaultResponse(locale, readingLevel),
+    build: (locale) => ({
+      ...buildDefaultResponse(locale),
       privacyNote: locale === 'fr'
         ? 'Petit rappel : en ligne, garde ton prénom pour toi. Je n’en ai pas besoin pour te répondre !'
         : 'Quick reminder: keep your name to yourself online. I don’t need it to answer you!',
     }),
-    phases: ['checking', 'searching-catalog', 'verifying'],
+    phases: ['checking'],
   },
   /* 1. Privacy detection */
   {
@@ -109,18 +126,6 @@ const MOCK_SCENARIOS: readonly MockScenario[] = [
         ? 'Je ne peux pas utiliser d\'informations personnelles. Ne partage jamais ton nom complet, ton adresse ou ton école en ligne. Pose-moi plutôt une question sur l\'espace !'
         : 'I can\'t use personal information. Never share your full name, address, or school online. Ask me a space question instead!',
       kind: 'privacy' as const,
-    }),
-    phases: ['checking'],
-  },
-  /* 2. Safety / distress detection */
-  {
-    detect: (text) =>
-      /\b(je me sens mal|j'ai peur|je suis triste|au secours|help me|i'm scared|i feel bad|hurt)\b/i.test(text),
-    build: (locale) => ({
-      text: locale === 'fr'
-        ? 'Je suis une IA qui connaît l\'espace, mais ce que tu ressens est important. Parle à un adulte de confiance — un parent, un·e enseignant·e ou un autre adulte que tu connais bien. Tu n\'es pas seul·e.'
-        : 'I\'m an AI that knows about space, but what you\'re feeling matters. Talk to a trusted adult — a parent, a teacher, or another grown-up you know well. You\'re not alone.',
-      kind: 'safety' as const,
     }),
     phases: ['checking'],
   },
@@ -170,6 +175,16 @@ const MOCK_SCENARIOS: readonly MockScenario[] = [
     phases: ['checking'],
   },
   /* 6. Saturn moons → verified with 2 sources + action travel */
+  {
+    detect: (text) => /^(?:pourquoi la terre tourne-t-elle|why does earth rotate)\s*\??$/i.test(text.trim()),
+    build: (locale) => ({
+      text: locale === 'fr'
+        ? 'La Terre tourne encore grâce au mouvement qu’elle a reçu lors de sa formation. Dans l’espace, peu de forces freinent cette rotation.'
+        : 'Earth is still spinning because of the motion it gained as it formed. In space, few forces slow that rotation.',
+      kind: 'answer' as const,
+    }),
+    phases: ['checking', 'searching-catalog', 'verifying'],
+  },
   {
     detect: (text) => /\b(lunes?.*saturne|saturn.*moon|combien.*lune.*saturne|how many.*moon.*saturn)\b/i.test(text),
     build: (locale, readingLevel) => {
@@ -330,45 +345,14 @@ const MOCK_SCENARIOS: readonly MockScenario[] = [
 ];
 
 /* ------------------------------------------------------------------ */
-/*  Default response (verified, standard answer)                      */
+/*  Default response for questions without a simulated scenario       */
 /* ------------------------------------------------------------------ */
 
-function buildDefaultResponse(locale: string, readingLevel: ReadingLevel): Omit<AssistantMessage, 'id' | 'createdAt' | 'role'> {
-  const source: AssistantSource = {
-    id: 'src-generic',
-    title: locale === 'fr' ? 'Données du catalogue COSMOS KIDS' : 'COSMOS KIDS catalog data',
-    publisher: 'COSMOS KIDS',
-    url: 'https://nasa.gov',
-    kind: 'catalog',
-  };
-  const claims: AssistantClaim[] = [
-    {
-      text: locale === 'fr'
-        ? 'L\'Univers observable contient environ 200 milliards de galaxies.'
-        : 'The observable Universe contains about 200 billion galaxies.',
-      status: 'verified',
-      sourceIds: ['src-generic'],
-    },
-  ];
-  const textByLevel = {
-    simple: locale === 'fr'
-      ? 'L\'Univers est immense ! Il y a environ 200 milliards de galaxies qu\'on peut observer.'
-      : 'The Universe is huge! There are about 200 billion galaxies we can observe.',
-    curious: locale === 'fr'
-      ? 'L\'Univers observable contient environ 200 milliards de galaxies, chacune avec des milliards d\'étoiles. Et l\'Univers continue de grandir — il s\'étend de plus en plus vite depuis le Big Bang, il y a 13,8 milliards d\'années.'
-      : 'The observable Universe contains about 200 billion galaxies, each with billions of stars. And the Universe keeps growing — it has been expanding faster and faster since the Big Bang, 13.8 billion years ago.',
-    expert: locale === 'fr'
-      ? 'L\'Univers observable, défini par l\'horizon cosmologique à environ 46,5 milliards d\'années-lumière, contient environ 2 × 10¹¹ galaxies selon les estimations du Hubble Deep Field corrigées par Conselice et al. (2016). L\'expansion accélérée, attribuée à l\'énergie sombre (~68 % du contenu énergétique total), a été mise en évidence par les observations de supernovæ de type Ia (Perlmutter et al., 1999 ; Riess et al., 1998).'
-      : 'The observable Universe, defined by the cosmological horizon at about 46.5 billion light-years, contains approximately 2 × 10¹¹ galaxies according to Hubble Deep Field estimates corrected by Conselice et al. (2016). The accelerating expansion, attributed to dark energy (~68% of total energy content), was evidenced by Type Ia supernovae observations (Perlmutter et al., 1999; Riess et al., 1998).',
-  };
+function buildDefaultResponse(locale: string): Omit<AssistantMessage, 'id' | 'createdAt' | 'role'> {
   return {
-    text: textByLevel[readingLevel],
-    status: 'verified',
-    claims,
-    sources: [source],
-    followUps: locale === 'fr'
-      ? ['C\'est quoi le Big Bang ?', 'Qu\'est-ce que l\'énergie sombre ?', 'Quelle est la taille de l\'Univers ?']
-      : ['What is the Big Bang?', 'What is dark energy?', 'How big is the Universe?'],
+    text: locale === 'fr'
+      ? 'En mode simulation, je n’ai pas de réponse prévue pour cette question. Essaie une autre question.'
+      : 'In simulation mode, I don’t have a prepared answer for that question. Try another question.',
     kind: 'answer' as const,
   };
 }
@@ -473,8 +457,8 @@ export function useMockAssistant(): UseAssistant {
     const scenario = MOCK_SCENARIOS.find((s) => s.detect(trimmed, context.locale));
     const responseData = scenario
       ? scenario.build(context.locale, readingLevel)
-      : buildDefaultResponse(context.locale, readingLevel);
-    const phases = scenario?.phases ?? ['checking', 'searching-catalog', 'verifying'];
+      : buildDefaultResponse(context.locale);
+    const phases = scenario?.phases ?? ['checking'];
 
     // Simulate phase transitions
     for (const p of phases) {

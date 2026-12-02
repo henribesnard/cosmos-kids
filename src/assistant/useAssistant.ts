@@ -245,7 +245,8 @@ function getSuggestionsForContext(context: AssistantContext): readonly string[] 
 /* ------------------------------------------------------------------ */
 
 export function useAssistant(): UseAssistant {
-  if (isMockMode()) {
+  const [mockMode] = useState(isMockMode);
+  if (mockMode) {
     // eslint-disable-next-line react-hooks/rules-of-hooks
     return useMockAssistant();
   }

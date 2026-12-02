@@ -2,6 +2,12 @@
 
 Nova is an AI assistant designed for children aged 7-14 that answers questions about astronomy, astrophysics, and space exploration. Every answer goes through a **content-based verification circuit** before being shown to the child. No claim reaches the child unless it is explicitly supported by a real source extract.
 
+Standalone greetings such as “Bonjour” and “Hello Nova” receive a fixed, friendly reply without a verification badge or a provider call. The normal privacy check and rate limit still apply. A greeting followed by a question or concern continues through the normal classification pipeline.
+
+When started with `?nova=mock`, the assistant stays in simulated mode for the mounted conversation even if navigation changes the URL. Mock responses are illustrative and do not test the real provider's classification or verification. Questions without a prepared scenario receive an explicit simulation-only message, not a generic answer or verification badge; the first-name scenario also retains its privacy reminder.
+
+The expand button opens an opaque, full-window conversation in one click; Escape restores the previous size. In the question field, Tab moves to the suggested questions when the send button is disabled; Tab navigates them and Enter sends the focused suggestion. Suggestions can also be clicked.
+
 ## Architecture
 
 ```

@@ -34,8 +34,22 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+it('keeps the simulated conversation when navigation removes the mock query', async () => {
+  window.history.replaceState(null, '', '/?nova=mock');
+  const { result, rerender } = renderHook(() => useAssistant(), { wrapper });
+  await act(async () => { await result.current.ask('Bonjour'); });
+  expect(result.current.messages).toHaveLength(2);
+  window.history.replaceState(null, '', '/parents');
+  rerender();
+  expect(result.current.messages).toHaveLength(2);
+  await act(async () => { await result.current.ask('Salut'); });
+  expect(result.current.messages).toHaveLength(4);
+  expect(fetchMock).not.toHaveBeenCalled();
 });
 
 describe('parseRetryAfter', () => {

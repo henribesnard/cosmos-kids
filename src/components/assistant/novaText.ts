@@ -41,6 +41,7 @@ export interface NovaCopy {
   readonly remainingNone: string;
   readonly suggestionsLabel: string;
   readonly followUpsLabel: string;
+  readonly suggestionsHint: string;
   readonly emptyIntro: string;
   readonly goldenRule: string;
   readonly journey: Readonly<Record<JourneyPhase, string>>;
@@ -116,6 +117,7 @@ const fr: NovaCopy = {
   remainingNone: 'Réserve de questions vide pour l’instant',
   suggestionsLabel: 'Idées de questions',
   followUpsLabel: 'Pour aller plus loin',
+  suggestionsHint: 'Tab pour choisir, Entrée pour envoyer',
   emptyIntro: 'Pose-moi une question sur l’espace, ou choisis une idée ci-dessous.',
   goldenRule: 'Je ne te dis que ce que j’ai vérifié, et je te montre où.',
   journey: {
@@ -181,7 +183,7 @@ const fr: NovaCopy = {
   rechargeCountdown: (s) => `Nova recharge ses panneaux solaires… encore ${formatDuration(s)}`,
   rechargeDone: 'Panneaux solaires rechargés\u00a0: tu peux reposer une question\u00a0!',
   expand: {
-    compact: 'Agrandir Nova',
+    compact: 'Passer Nova en plein écran',
     wide: 'Passer Nova en plein écran',
     full: 'Réduire Nova',
     sheetExpand: 'Agrandir Nova en plein écran',
@@ -218,6 +220,7 @@ const en: NovaCopy = {
   remainingNone: 'Question tank empty for now',
   suggestionsLabel: 'Question ideas',
   followUpsLabel: 'Go further',
+  suggestionsHint: 'Tab to choose, Enter to send',
   emptyIntro: 'Ask me a question about space, or pick an idea below.',
   goldenRule: 'I only tell you what I’ve checked, and I show you where.',
   journey: {
@@ -283,7 +286,7 @@ const en: NovaCopy = {
   rechargeCountdown: (s) => `Nova is recharging her solar panels… ${formatDuration(s)} left`,
   rechargeDone: 'Solar panels recharged: you can ask again!',
   expand: {
-    compact: 'Enlarge Nova',
+    compact: 'Make Nova full screen',
     wide: 'Make Nova full screen',
     full: 'Shrink Nova',
     sheetExpand: 'Expand Nova to full screen',

@@ -38,10 +38,8 @@ function lastNovaMessage(messages: readonly AssistantMessage[]): AssistantMessag
  * Desktop: non-modal side panel (complementary). Tablet/mobile: modal bottom
  * sheet (dialog) with a focus trap.
  *
- * Lot 2 — size: compact (default) → wide (≈60 % of the window, max 880 px,
- * scene still visible) → full screen (whole window, blurred scene, centred
- * reading column, larger text, modal with a focus trap, Escape goes back to
- * the previous size and focus returns to the button). On sheets the same
+ * The expand button opens full screen directly, with a centred reading column
+ * and a focus trap. Escape returns to the previous size. On sheets the same
  * button (or the handle) raises the sheet to full height. Remembered for the
  * session.
  */
@@ -175,9 +173,9 @@ export default function NovaPanel({ locale, open, reducedMotion, onClose, canTra
     }
   };
 
-  const nextSize: NovaSize = isSheet
-    ? (isFull ? 'compact' : 'full')
-    : size === 'compact' ? 'wide' : size === 'wide' ? 'full' : 'compact';
+  const nextSize: NovaSize = isFull
+    ? (isSheet || previousSize === 'full' ? 'compact' : previousSize)
+    : 'full';
   const expandLabel = isSheet
     ? (isFull ? t.expand.sheetCollapse : t.expand.sheetExpand)
     : t.expand[size];
@@ -197,7 +195,7 @@ export default function NovaPanel({ locale, open, reducedMotion, onClose, canTra
   };
 
   const travel = (destinationId: string) => {
-    if (isSheet) onClose();
+    if (isSheet || isFull) onClose();
     onTravel(destinationId);
   };
 
@@ -339,16 +337,6 @@ export default function NovaPanel({ locale, open, reducedMotion, onClose, canTra
             <VerificationJourney key={lastChild?.id ?? 'journey'} phase={phase} locale={locale} reducedMotion={reducedMotion} />
           )}
 
-          {chips.length > 0 && (
-            <div className="nova-chips" role="group" aria-label={chipsLabel}>
-              <span className="nova-chips__label" aria-hidden="true">{chipsLabel}</span>
-              {chips.map((chip) => (
-                <button key={chip} type="button" className="nova-chip" disabled={!canSend} onClick={() => send(chip)}>
-                  {chip}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         <footer className="nova-panel__footer">
@@ -378,6 +366,18 @@ export default function NovaPanel({ locale, open, reducedMotion, onClose, canTra
               <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12 20 4l-5 16-3.5-6.5z" fill="currentColor" /></svg>
             </button>
           </form>
+          {chips.length > 0 && (
+            <div className="nova-chips" role="group" aria-label={chipsLabel}>
+              <span className="nova-chips__label">{chipsLabel} <span className="nova-chips__hint">{t.suggestionsHint}</span></span>
+              <div className="nova-chips__items">
+                {chips.map((chip) => (
+                  <button key={chip} type="button" className="nova-chip" disabled={!canSend} onClick={() => send(chip)}>
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="nova-panel__meta">
             {remainingQuestions !== null && (
               <span
@@ -394,7 +394,7 @@ export default function NovaPanel({ locale, open, reducedMotion, onClose, canTra
               type="button"
               className="nova-parents-link"
               onClick={() => {
-                if (isSheet) onClose();
+                if (isSheet || isFull) onClose();
                 onOpenParents();
               }}
             >
