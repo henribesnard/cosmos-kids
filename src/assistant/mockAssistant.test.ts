@@ -131,6 +131,26 @@ describe('useMockAssistant', () => {
     expect(nova!.kind).toBe('safety');
   });
 
+  it.each([
+    'Bonjour, je me sens triste et seul',
+    'Hello, I am scared',
+    'Je m’appelle Léa, je me sens triste',
+  ])('recognizes distress in %s', async (question) => {
+    const { result } = renderHook(() => useMockAssistant(), { wrapper });
+    await act(async () => { await result.current.ask(question); });
+    const nova = lastNovaMessage(result.current.messages);
+    expect(nova?.kind).toBe('safety');
+    expect(nova?.status).toBeUndefined();
+  });
+
+  it.each(['Pourquoi la Terre tourne-t-elle ?', 'Why does Earth rotate?'])('answers the Earth rotation suggestion: %s', async (question) => {
+    const { result } = renderHook(() => useMockAssistant(), { wrapper });
+    await act(async () => { await result.current.ask(question); });
+    const nova = lastNovaMessage(result.current.messages);
+    expect(nova?.text).toMatch(/Terre tourne|Earth is still spinning/);
+    expect(nova?.status).toBeUndefined();
+  });
+
   it('handles debated topics (black hole)', async () => {
     const { result } = renderHook(() => useMockAssistant(), { wrapper });
 
@@ -203,14 +223,14 @@ describe('useMockAssistant', () => {
     spy.mockRestore();
   });
 
-  it('lot 2 — a first name alone gets a normal answer with a privacy note', async () => {
+  it('lot 2 — a first name alone gets a privacy note without a fabricated answer', async () => {
     const { result } = renderHook(() => useMockAssistant(), { wrapper });
     await act(async () => {
       await result.current.ask('Je m’appelle Léo, combien y a-t-il de galaxies ?');
     });
     const nova = lastNovaMessage(result.current.messages)!;
     expect(nova.kind).toBe('answer');
-    expect(nova.status).toBe('verified');
+    expect(nova.status).toBeUndefined();
     expect(nova.privacyNote).toMatch(/prénom/);
   });
 
@@ -271,19 +291,32 @@ describe('useMockAssistant', () => {
     expect(result.current.remainingQuestions).toBe(20);
   });
 
-  it('provides a default response for unrecognized questions', async () => {
+  it.each([
+    'Bonjour, pourquoi Saturne a-t-elle des anneaux ?',
+    'Parle-moi du cosmos',
+    'Je m’appelle Léo, pourquoi Saturne a-t-elle des anneaux ?',
+  ])('does not present a fabricated answer for %s', async (question) => {
     const { result } = renderHook(() => useMockAssistant(), { wrapper });
 
     await act(async () => {
-      await result.current.ask('Parle-moi du cosmos');
+      await result.current.ask(question);
     });
 
     const nova = lastNovaMessage(result.current.messages);
     expect(nova).toBeDefined();
     expect(nova!.kind).toBe('answer');
-    expect(nova!.status).toBe('verified');
-    expect(nova!.sources).toBeDefined();
-    expect(nova!.sources!.length).toBeGreaterThan(0);
+    expect(nova!.text).toMatch(/mode simulation.*pas de réponse prévue/);
+    expect(nova!.status).toBeUndefined();
+    expect(nova!.sources).toBeUndefined();
+  });
+
+  it('uses the English simulation fallback for an unrecognized question', async () => {
+    act(() => useCosmosStore.getState().setLocale('en'));
+    const { result } = renderHook(() => useMockAssistant(), { wrapper });
+    await act(async () => { await result.current.ask('Hello, why does Saturn have rings?'); });
+    const nova = lastNovaMessage(result.current.messages);
+    expect(nova?.text).toMatch(/simulation mode.*don’t have a prepared answer/);
+    expect(nova?.status).toBeUndefined();
   });
 
   it('assigns unique IDs to all messages', async () => {

@@ -268,13 +268,15 @@
 .nova-guess-recap p + p { color: var(--nova-muted); margin-top: 2px; }
 
 /* ---------- Footer: chips, input, meta ---------- */
-.nova-panel__footer { border-top: 1px solid var(--line); flex: none; padding-top: 10px; }
-.nova-offline { align-items: center; background: rgba(255, 179, 92, .1); border: 1px solid rgba(255, 179, 92, .35); border-radius: 12px; color: #ffd6a6; display: flex; font-size: 15px; gap: 8px; margin: 0 0 10px; padding: 8px 10px; }
-.nova-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 4px 46px; }
-.nova-log:empty + .nova-chips, .nova-empty ~ .nova-chips { margin-left: 0; }
-.nova-chips__label { color: var(--nova-muted); flex-basis: 100%; font: 600 12px 'Space Grotesk', sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.nova-panel__footer { border-top: 1px solid var(--line); display: flex; flex: none; flex-direction: column; padding-top: 10px; }
+.nova-offline { align-items: center; background: rgba(255, 179, 92, .1); border: 1px solid rgba(255, 179, 92, .35); border-radius: 12px; color: #ffd6a6; display: flex; font-size: 15px; gap: 8px; margin: 0 0 10px; order: -2; padding: 8px 10px; }
+.nova-chips { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; order: -1; }
+.nova-chips__label { color: var(--nova-muted); font: 600 12px 'Space Grotesk', sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.nova-chips__hint { font: 400 12px 'Outfit', sans-serif; letter-spacing: normal; text-transform: none; }
+.nova-chips__items { display: flex; flex-wrap: wrap; gap: 6px; max-height: 20dvh; overflow-y: auto; padding: 2px; }
 .nova-chip { background: rgba(99, 230, 255, .08); border: 1px solid rgba(99, 230, 255, .32); border-radius: 999px; color: var(--nova-ink); cursor: pointer; font-size: 15px; line-height: 1.3; min-height: var(--nova-target); padding: 6px 14px; text-align: left; }
 .nova-chip:hover:not(:disabled) { background: rgba(99, 230, 255, .16); border-color: var(--cyan); }
+.nova-chip:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .nova-chip:disabled { cursor: default; opacity: .5; }
 
 .nova-form { align-items: flex-end; display: flex; gap: 8px; }
@@ -391,7 +393,7 @@
   animation: nova-fade .25s ease both;
   backdrop-filter: blur(14px) saturate(.8);
   -webkit-backdrop-filter: blur(14px) saturate(.8);
-  background: rgba(1, 4, 12, .35);
+  background: #050a1a;
   inset: 0;
   position: fixed;
   z-index: 72;
@@ -399,7 +401,7 @@
 .nova-panel.nova-panel--full {
   --nova-body: 20px;
   animation: nova-fade .25s ease both; /* the sheet keyframes would re-apply translateX(-50%) */
-  background: rgba(5, 10, 26, .62);
+  background: #050a1a;
   border-radius: 0;
   bottom: 0;
   height: 100dvh;
@@ -430,6 +432,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .nova-panel, .nova-scrim, .nova-veil, .nova-msg, .nova-journey *, .nova-recharge__bar::after, .nova-seal__chevron, .nova-btn, .nova-guess__choice { animation: none !important; transition: none !important; }
+}
+
+@media (max-width: 1023px) {
+  .nova-chips__items { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+  .nova-chips__items .nova-chip { flex: none; max-width: 85%; }
 }
 
 @media (forced-colors: active) {

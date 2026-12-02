@@ -74,6 +74,7 @@ async function ask(question: string) {
 describe('Nova', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     window.history.replaceState(null, '', '/?nova=mock');
     useCosmosStore.getState().reset();
     if (typeof HTMLElement.prototype.scrollTo !== 'function') {
@@ -288,6 +289,24 @@ describe('Nova', () => {
   });
 
   describe('conversation (mode simulé)', () => {
+    it('répond à une salutation sans la marquer hors sujet ou vérifiée', async () => {
+      renderPanel();
+      await ask('BONJOUR !');
+      expect(await screen.findByText(/Bonjour ! Je suis Nova/, {}, ANSWER_TIMEOUT)).toBeInTheDocument();
+      expect(screen.queryByText('Hors de ma galaxie')).not.toBeInTheDocument();
+      expect(screen.queryByText('Vérifié')).not.toBeInTheDocument();
+    });
+
+    it('place les suggestions après le champ dans l’ordre du clavier et les envoie au clic', async () => {
+      renderPanel();
+      const input = screen.getByRole('textbox', { name: 'Ta question pour Nova' });
+      const chip = within(screen.getByRole('group', { name: 'Idées de questions' })).getAllByRole('button')[0]!;
+      expect(input.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.getByText(/Tab pour choisir, Entrée pour envoyer/)).toBeInTheDocument();
+      fireEvent.click(chip);
+      expect(await screen.findByText(chip.textContent ?? '')).toBeInTheDocument();
+    });
+
     it('montre le voyage de vérification puis une réponse vérifiée avec action de voyage', async () => {
       const { props } = renderPanel();
       await ask('Combien de lunes a Saturne ?');
@@ -482,34 +501,29 @@ describe('Nova', () => {
       expect(useCosmosStore.getState().readingLevel).toBe('simple');
     });
 
-    it('5 — un prénom seul : réponse normale avec un bref rappel', async () => {
+    it('5 — un prénom seul : rappel et indication des limites du mode simulé', async () => {
       renderPanel();
       await ask('Je m’appelle Léo, combien y a-t-il de galaxies ?');
       expect(await screen.findByText(/garde ton prénom pour toi/, {}, ANSWER_TIMEOUT)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /^Vérifié/ })).toBeInTheDocument();
+      expect(screen.getByText(/mode simulation.*pas de réponse prévue/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Vérifié/ })).not.toBeInTheDocument();
     });
 
     it('8 — le message de patience est calibré sur la latence réelle (10 s)', () => {
       expect(STILL_WORKING_AFTER_S).toBe(10);
     });
 
-    it('9 — Agrandir : compact → large → plein écran, Échap revient et rend le focus', () => {
+    it('9 — plein écran direct, Échap revient et rend le focus', () => {
       renderPanel();
-      const button = screen.getByRole('button', { name: 'Agrandir Nova' });
+      const button = screen.getByRole('button', { name: 'Passer Nova en plein écran' });
       expect(button).toHaveAttribute('aria-expanded', 'false');
-      fireEvent.click(button);
-      const panel = screen.getByRole('complementary', { name: 'Nova' });
-      expect(panel).toHaveClass('nova-panel--wide');
-      expect(button).toHaveAttribute('aria-expanded', 'true');
-      expect(button).toHaveAccessibleName('Passer Nova en plein écran');
-
       fireEvent.click(button);
       const dialog = screen.getByRole('dialog', { name: 'Nova' });
       expect(dialog).toHaveClass('nova-panel--full');
       expect(dialog).toHaveAttribute('aria-modal', 'true');
       expect(button).toHaveAccessibleName('Réduire Nova');
       expect(document.querySelector('.nova-veil')).not.toBeNull();
-      expect(JSON.parse(window.sessionStorage.getItem(NOVA_SIZE_STORAGE_KEY) ?? '{}')).toMatchObject({ size: 'full', previous: 'wide' });
+      expect(JSON.parse(window.sessionStorage.getItem(NOVA_SIZE_STORAGE_KEY) ?? '{}')).toMatchObject({ size: 'full', previous: 'compact' });
 
       // Focus trap: Tab from the last focusable goes back to the first one.
       const focusables = Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]), textarea'));
@@ -518,7 +532,7 @@ describe('Nova', () => {
       expect(dialog).toContainElement(document.activeElement as HTMLElement);
 
       fireEvent.keyDown(dialog, { key: 'Escape' });
-      expect(screen.getByRole('complementary', { name: 'Nova' })).toHaveClass('nova-panel--wide');
+      expect(screen.getByRole('complementary', { name: 'Nova' })).toHaveClass('nova-panel--compact');
       expect(screen.getByRole('button', { name: 'Passer Nova en plein écran' })).toHaveFocus();
     });
 
@@ -528,10 +542,18 @@ describe('Nova', () => {
       expect(screen.getByRole('complementary', { name: 'Nova' })).toHaveClass('nova-panel--wide');
     });
 
+    it('9 — quitter le plein écran avant d’ouvrir les informations parents', () => {
+      const { props } = renderPanel();
+      fireEvent.click(screen.getByRole('button', { name: 'Passer Nova en plein écran' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Pour les parents' }));
+      expect(props.onClose).toHaveBeenCalledOnce();
+      expect(props.onOpenParents).toHaveBeenCalledOnce();
+    });
+
     it('9 — en anglais, libellés traduits', () => {
       act(() => useCosmosStore.getState().setLocale('en'));
       renderPanel({ locale: 'en' });
-      expect(screen.getByRole('button', { name: 'Enlarge Nova' })).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByRole('button', { name: 'Make Nova full screen' })).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('9 — sur tablette/mobile, le même bouton monte la feuille en pleine hauteur', () => {

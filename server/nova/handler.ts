@@ -21,6 +21,7 @@ import { checkRateLimit, type RateLimitResult } from './rateLimit';
 import { allowedTravelDestinations, computeTravelActions } from './travelActions';
 import { toPlainText } from './plainText';
 import { createSearchProvider, type SearchProvider } from './webSearch';
+import { greetingResponse } from '../../src/assistant/greetings';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -580,6 +581,14 @@ export async function handleNovaRequest(request: Request): Promise<Response> {
           return { ...entry, text: analysis.masked };
         });
         const maskedReq: NovaRequest = { ...req, question, history };
+
+        const greeting = privacy.level === 'personal' ? null : greetingResponse(question, req.context.locale);
+        if (greeting) {
+          send(ssePhase('done'));
+          send(sseResult(withNote(greeting), rateLimitResult.remaining));
+          controller.close();
+          return;
+        }
 
         // Check cache (keyed on the masked question: names never reach the cache)
         const ck = cacheKey(question, req.context.locale, req.context.readingLevel);
